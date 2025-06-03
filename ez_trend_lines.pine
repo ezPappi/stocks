@@ -2,21 +2,21 @@
 // Based on script of © LonesomeTheBlue
 // Trend Lines for RSI, CCI, Momentum, OBV and MACD
 // By ezPappi
-//@version=5
-indicator('ezTrend Lines', overlay=false, max_bars_back=4000)
+//@version=6
+indicator('ezTrend Lines', overlay = false, max_bars_back = 4000)
 
-indi = input.string(defval='RSI', title='Indicator', options=['RSI', 'CCI', 'OBV', 'Momentum', 'MACD'])
-Src = input(defval=close, title='Source')
-rsilen = input.int(defval=12, title='RSI Length', minval=1)
-ccilen = input.int(defval=20, title='CCI Length', minval=1)
-momlen = input.int(defval=10, title='Momentum Length', minval=1)
-prd = input.int(defval=10, title='Pivot Point Period', minval=5, maxval=50)
-PPnum = input.int(defval=3, title='Number of Pivot Point to check', minval=2, maxval=3)
+indi = input.string(defval = 'RSI', title = 'Indicator', options = ['RSI', 'CCI', 'OBV', 'Momentum', 'MACD'])
+Src = input(defval = close, title = 'Source')
+rsilen = input.int(defval = 12, title = 'RSI Length', minval = 1)
+ccilen = input.int(defval = 20, title = 'CCI Length', minval = 1)
+momlen = input.int(defval = 10, title = 'Momentum Length', minval = 1)
+prd = input.int(defval = 10, title = 'Pivot Point Period', minval = 5, maxval = 50)
+PPnum = input.int(defval = 3, title = 'Number of Pivot Point to check', minval = 2, maxval = 3)
 
 // MACD inputs
-fastLength = input(12, title='MACD Fast Length')
-slowLength = input(26, title='MACD Slow Length')
-signalLength = input(9, title='MACD Signal Length')
+fastLength = input(12, title = 'MACD Fast Length')
+slowLength = input(26, title = 'MACD Slow Length')
+signalLength = input(9, title = 'MACD Signal Length')
 
 Rsi = ta.rsi(Src, rsilen)
 Cci = ta.cci(Src, ccilen)
@@ -31,20 +31,20 @@ hline2 = indi == 'RSI' ? 0 : indi == 'CCI' ? 0 : indi == 'MACD' ? 0 : na
 
 hline3 = indi == 'RSI' ? 30 : indi == 'CCI' ? -100 : indi == 'MACD' ? -4 : na
 
-h1 = hline(hline1, color=color.new(#ffffff, 50))
-h2 = hline(hline2, color=color.new(#ffffff, 50))
-h3 = hline(hline3, color=color.new(#ffffff, 50))
+h1 = hline(hline1, color = color.new(#ffffff, 50))
+h2 = hline(hline2, color = color.new(#ffffff, 50))
+h3 = hline(hline3, color = color.new(#ffffff, 50))
 // Custom background for MACD
 macdBackgroundColor = macdLine > signalLine ? color.new(color.gray, 99) : color.new(color.gray, 99)
-bgcolor(indi == 'MACD' ? macdBackgroundColor : na, transp=90)
+bgcolor(indi == 'MACD' ? macdBackgroundColor : na)
 
-fill(h1, h3, color=color.new(#9915fa, 90))
-plot(src, linewidth=1, color=color.new(color.blue, 0))
+fill(h1, h3, color = color.new(#9915fa, 90))
+plot(src, linewidth = 1, color = color.new(color.blue, 0))
 
 // Plot MACD components if MACD is selected
-plot(indi == 'MACD' ? macdLine : na, color=color.new(color.blue, 0), linewidth=2, title='MACD Line')
-plot(indi == 'MACD' ? signalLine : na, color=color.new(color.orange, 0), linewidth=2, title='Signal Line')
-plot(indi == 'MACD' ? histLine : na, style=plot.style_histogram, color=color.new(color.gray, 0), title='Histogram')
+plot(indi == 'MACD' ? macdLine : na, color = color.new(color.blue, 0), linewidth = 2, title = 'MACD Line')
+plot(indi == 'MACD' ? signalLine : na, color = color.new(color.orange, 0), linewidth = 2, title = 'Signal Line')
+plot(indi == 'MACD' ? histLine : na, style = plot.style_histogram, color = color.new(color.gray, 0), title = 'Histogram')
 
 // The rest of the code remains the same
 float ph = na
@@ -55,18 +55,18 @@ pl := ta.pivotlow(src, prd, prd)
 getloc(bar_i) =>
     bar_index + prd - bar_i
 
-t1pos = ta.valuewhen(ph, bar_index, 0)
+t1pos = ta.valuewhen(bool(ph), bar_index, 0)
 t1val = nz(src[getloc(t1pos)])
-t2pos = ta.valuewhen(ph, bar_index, 1)
+t2pos = ta.valuewhen(bool(ph), bar_index, 1)
 t2val = nz(src[getloc(t2pos)])
-t3pos = ta.valuewhen(ph, bar_index, 2)
+t3pos = ta.valuewhen(bool(ph), bar_index, 2)
 t3val = nz(src[getloc(t3pos)])
 
-b1pos = ta.valuewhen(pl, bar_index, 0)
+b1pos = ta.valuewhen(bool(pl), bar_index, 0)
 b1val = nz(src[getloc(b1pos)])
-b2pos = ta.valuewhen(pl, bar_index, 1)
+b2pos = ta.valuewhen(bool(pl), bar_index, 1)
 b2val = nz(src[getloc(b2pos)])
-b3pos = ta.valuewhen(pl, bar_index, 2)
+b3pos = ta.valuewhen(bool(pl), bar_index, 2)
 b3val = nz(src[getloc(b3pos)])
 
 getloval(l1, l2) =>
@@ -127,7 +127,7 @@ for p1 = 1 to PPnum - 1 by 1
                     valid
                 lloc := x
                 lval := hline
-                hline += diff
+                hline := hline + diff
                 hline
 
             if valid
@@ -155,7 +155,7 @@ for p1 = 1 to PPnum - 1 by 1
                     break
                 lloc := x
                 lval := hline
-                hline -= diff
+                hline := hline - diff
                 hline
 
             if valid
@@ -166,16 +166,15 @@ for p1 = 1 to PPnum - 1 by 1
                 break
 
     if up1 != 0 and up2 != 0
-        countlinelo += 1
-        l1 := countlinelo == 1 ? line.new(up2 - prd, uv2, up1, uv1, color=color.new(color.blue, 0)) : l1
-        l2 := countlinelo == 2 ? line.new(up2 - prd, uv2, up1, uv1, color=color.new(color.blue, 0)) : l2
-        l3 := countlinelo == 3 ? line.new(up2 - prd, uv2, up1, uv1, color=color.new(color.blue, 0)) : l3
+        countlinelo := countlinelo + 1
+        l1 := countlinelo == 1 ? line.new(up2 - prd, uv2, up1, uv1, color = color.new(color.blue, 0)) : l1
+        l2 := countlinelo == 2 ? line.new(up2 - prd, uv2, up1, uv1, color = color.new(color.blue, 0)) : l2
+        l3 := countlinelo == 3 ? line.new(up2 - prd, uv2, up1, uv1, color = color.new(color.blue, 0)) : l3
         l3
 
     if dp1 != 0 and dp2 != 0
-        countlinehi += 1
-        t1 := countlinehi == 1 ? line.new(dp2 - prd, dv2, dp1, dv1, color=color.new(color.red, 0)) : t1
-        t2 := countlinehi == 2 ? line.new(dp2 - prd, dv2, dp1, dv1, color=color.new(color.red, 0)) : t2
-        t3 := countlinehi == 3 ? line.new(dp2 - prd, dv2, dp1, dv1, color=color.new(color.red, 0)) : t3
+        countlinehi := countlinehi + 1
+        t1 := countlinehi == 1 ? line.new(dp2 - prd, dv2, dp1, dv1, color = color.new(color.red, 0)) : t1
+        t2 := countlinehi == 2 ? line.new(dp2 - prd, dv2, dp1, dv1, color = color.new(color.red, 0)) : t2
+        t3 := countlinehi == 3 ? line.new(dp2 - prd, dv2, dp1, dv1, color = color.new(color.red, 0)) : t3
         t3
-
