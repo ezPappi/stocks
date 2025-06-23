@@ -111,14 +111,40 @@ plot(show_bands and is_after_anchor ? sd3_lower : na, color=lower_color, linewid
 // Plot VWAP
 plot(vwap, color=vwap_color, linewidth=2, title="Anchored VWAP")
 
-// Add labels
+// Add labels with price values
 if show_labels and is_after_anchor and barstate.islast
-    label.new(bar_index, vwap, "AVWAP", 
+    // VWAP label with price
+    label.new(bar_index, vwap, "AVWAP: " + str.tostring(vwap, "#.##"), 
               color=vwap_color, 
               textcolor=color.white, 
               style=label.style_label_left,
               size=size.small)
+    
+    // Standard deviation band labels with prices
+    if show_bands and not na(sd1_upper)
+        label.new(bar_index, sd1_upper, "+" + str.tostring(sd1_mult) + "σ: " + str.tostring(sd1_upper, "#.##"), 
+                  color=upper_color, 
+                  textcolor=color.white, 
+                  style=label.style_label_left,
+                  size=size.small)
+        
+        label.new(bar_index, sd1_lower, "-" + str.tostring(sd1_mult) + "σ: " + str.tostring(sd1_lower, "#.##"), 
+                  color=lower_color, 
+                  textcolor=color.white, 
+                  style=label.style_label_left,
+                  size=size.small)
+        
+        label.new(bar_index, sd2_upper, "+" + str.tostring(sd2_mult) + "σ: " + str.tostring(sd2_upper, "#.##"), 
+                  color=upper_color, 
+                  textcolor=color.white, 
+                  style=label.style_label_left,
+                  size=size.small)
+        
+        label.new(bar_index, sd2_lower, "-" + str.tostring(sd2_mult) + "σ: " + str.tostring(sd2_lower, "#.##"), 
+                  color=lower_color, 
+                  textcolor=color.white, 
+                  style=label.style_label_left,
+                  size=size.small)
 
 // Background highlight for anchor bar
 bgcolor(is_anchor_start ? color.new(color.blue, 90) : na, title="Anchor Start")
-
