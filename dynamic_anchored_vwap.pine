@@ -5,8 +5,33 @@
 //@version=6
 indicator("Dynamic Anchored VWAP", shorttitle="DAVWAP", overlay=true)
 
-// Input for anchor time
-anchor_time = input.time(timestamp("2017-12-18 00:00"), title="Anchor Time")
+// Automatic anchor time options
+anchor_type = input.string("Chart Start", title="Anchor Type", 
+                          options=["Chart Start", "Daily Start", "Weekly Start", "Monthly Start", "Manual"])
+manual_anchor = input.time(timestamp("2017-12-18 00:00"), title="Manual Anchor Time")
+
+// Get the first bar time of the chart
+var first_bar_time = time
+
+// Function to get automatic anchor time
+get_anchor_time() =>
+    switch anchor_type
+        "Chart Start" => 
+            // Use the first bar of the chart
+            first_bar_time
+        "Daily Start" => 
+            // Start of current day
+            timestamp(year(time), month(time), dayofmonth(time), 0, 0)
+        "Weekly Start" => 
+            // Start of current week (Monday)
+            week_start = time - (dayofweek(time) - 2) * 24 * 60 * 60 * 1000
+            timestamp(year(week_start), month(week_start), dayofmonth(week_start), 0, 0)
+        "Monthly Start" => 
+            // Start of current month
+            timestamp(year(time), month(time), 1, 0, 0)
+        => manual_anchor
+
+anchor_time = get_anchor_time()
 
 // Display options
 show_labels = input.bool(true, title="Show Labels")
@@ -18,7 +43,7 @@ sd2_mult = input.float(2.0, title="2nd SD Multiplier", minval=0.1, step=0.1)
 sd3_mult = input.float(3.0, title="3rd SD Multiplier", minval=0.1, step=0.1)
 
 // Colors
-vwap_color = input.color(color.rgb(255, 235, 59, 34), title="VWAP Color")
+vwap_color = input.color(color.rgb(155, 139, 0), title="VWAP Color")
 upper_color = input.color(color.lime, title="Upper Bands Color")
 lower_color = input.color(color.red, title="Lower Bands Color")
 
@@ -96,3 +121,4 @@ if show_labels and is_after_anchor and barstate.islast
 
 // Background highlight for anchor bar
 bgcolor(is_anchor_start ? color.new(color.blue, 90) : na, title="Anchor Start")
+
