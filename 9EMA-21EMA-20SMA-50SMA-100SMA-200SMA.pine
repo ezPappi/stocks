@@ -1,31 +1,95 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // Show 9 EMA, 21 EMA, 20 SMA, 50 SMA, 100 SMA and 200 SMA
-// Show bars at 9 and 21 EMA cross overs.
+// Show bars at 9 and 21 EMA crossovers, optional golden/death cross (50/200).
 // By ezPappi
-// @version 0.1
+//@version=6
+indicator('9EMA-21EMA-20SMA-50SMA-100SMA-200SMA', shorttitle = 'EMA&SMA', overlay = true)
 
-study(title="9EMA-21EMA-20SMA-50SMA-100SMA-200SMA", shorttitle="EMA&SMA", overlay=true)
+// ─── Inputs ──────────────────────────────────────────────────────────────
+src = input.source(close, 'Source')
 
-length1=input(9, minval=1,title="EMA 9 Length")
-length2=input(21, minval=1,title="EMA 21 Length")
-length3=input(20, minval=1,title="SMA 20 Length")
-length4=input(50, minval=1,title="SMA 50 Length")
-length5=input(100, minval=1,title="SMA 100 Length")
-length6=input(200,minval=1,title="SMA 200 Length")
+GRP ='Moving averages (show / type / length / colour)'
 
-ema1=sma(close,length1)
-ema2=sma(close,length2)
-sma3=ema(close,length3)
-sma4=sma(close,length4)
-sma5=sma(close,length5)
-sma6=sma(close,length6)
+show1 = input.bool(true, 'MA 1', inline = 'm1', group = GRP)
+type1 = input.string('EMA', '', options = ['EMA', 'SMA', 'WMA', 'RMA'], inline = 'm1', group = GRP)
+len1  = input.int(9, '', minval = 1, inline = 'm1', group = GRP)
+col1  = input.color(color.silver, '', inline = 'm1', group = GRP)
 
-plot(ema1,color=silver ,linewidth=2, title="9EMA")
-plot(ema2,color=lime ,linewidth=2, title="21EMA")
-plot(sma3,color=purple ,linewidth=2, title="20SMA")
-plot(sma4,color=blue ,linewidth=2, title="50SMA")
-plot(sma5,color=red ,linewidth=2, title="100SMA")
-plot(sma6,color=orange,linewidth=2, title="200SMA")
+show2 = input.bool(true, 'MA 2', inline = 'm2', group = GRP)
+type2 = input.string('EMA', '', options = ['EMA', 'SMA', 'WMA', 'RMA'], inline = 'm2', group = GRP)
+len2  = input.int(21, '', minval = 1, inline = 'm2', group = GRP)
+col2  = input.color(color.lime, '', inline = 'm2', group = GRP)
 
-bgcolor(color=crossover(ema1, ema2) ? #20B2AA : na, transp=80)
-bgcolor(color=crossunder(ema1, ema2) ? orange : na, transp=80)
+show3 = input.bool(true, 'MA 3', inline = 'm3', group = GRP)
+type3 = input.string('SMA', '', options = ['EMA', 'SMA', 'WMA', 'RMA'], inline = 'm3', group = GRP)
+len3  = input.int(20, '', minval = 1, inline = 'm3', group = GRP)
+col3  = input.color(color.purple, '', inline = 'm3', group = GRP)
+
+show4 = input.bool(true, 'MA 4', inline = 'm4', group = GRP)
+type4 = input.string('SMA', '', options = ['EMA', 'SMA', 'WMA', 'RMA'], inline = 'm4', group = GRP)
+len4  = input.int(50, '', minval = 1, inline = 'm4', group = GRP)
+col4  = input.color(color.blue, '', inline = 'm4', group = GRP)
+
+show5 = input.bool(true, 'MA 5', inline = 'm5', group = GRP)
+type5 = input.string('SMA', '', options = ['EMA', 'SMA', 'WMA', 'RMA'], inline = 'm5', group = GRP)
+len5  = input.int(100, '', minval = 1, inline = 'm5', group = GRP)
+col5  = input.color(color.red, '', inline = 'm5', group = GRP)
+
+show6 = input.bool(true, 'MA 6', inline = 'm6', group = GRP)
+type6 = input.string('SMA', '', options = ['EMA', 'SMA', 'WMA', 'RMA'], inline = 'm6', group = GRP)
+len6  = input.int(200, '', minval = 1, inline = 'm6', group = GRP)
+col6  = input.color(color.orange, '', inline = 'm6', group = GRP)
+
+GRP2       = 'Signals'
+showBg     = input.bool(true,  'Background on MA 1 / MA 2 cross', group = GRP2)
+showArrows = input.bool(false, 'Arrows on MA 1 / MA 2 cross', group = GRP2)
+showGolden = input.bool(false, 'Golden / death cross (MA 4 / MA 6)', group = GRP2)
+onClose    = input.bool(true,  'Only signal on closed bars', group = GRP2, tooltip = 'Prevents signals that appear and disappear while the current bar is still moving.')
+
+// ─── Moving averages ─────────────────────────────────────────────────────
+ma(string type, float s, int len) =>
+    switch type
+        'EMA' => ta.ema(s, len)
+        'SMA' => ta.sma(s, len)
+        'WMA' => ta.wma(s, len)
+        'RMA' => ta.rma(s, len)
+        => na
+
+ma1 = ma(type1, src, len1)
+ma2 = ma(type2, src, len2)
+ma3 = ma(type3, src, len3)
+ma4 = ma(type4, src, len4)
+ma5 = ma(type5, src, len5)
+ma6 = ma(type6, src, len6)
+
+plot(show1 ? ma1 : na, 'MA 1', col1, 2)
+plot(show2 ? ma2 : na, 'MA 2', col2, 2)
+plot(show3 ? ma3 : na, 'MA 3', col3, 2)
+plot(show4 ? ma4 : na, 'MA 4', col4, 2)
+plot(show5 ? ma5 : na, 'MA 5', col5, 2)
+plot(show6 ? ma6 : na, 'MA 6', col6, 2)
+
+// ─── Crossovers ──────────────────────────────────────────────────────────
+okBar   = not onClose or barstate.isconfirmed
+xUp     = ta.crossover(ma1, ma2)
+xDn     = ta.crossunder(ma1, ma2)
+golden  = ta.crossover(ma4, ma6)
+death   = ta.crossunder(ma4, ma6)
+
+crossUp = xUp and okBar
+crossDn = xDn and okBar
+gc      = golden and okBar
+dc      = death and okBar
+
+bgcolor(showBg and crossUp ? color.new(#20B2AA, 80) : showBg and crossDn ? color.new(color.orange, 80) : na)
+
+plotshape(showArrows and crossUp, 'Cross up',   shape.triangleup,   location.belowbar, #20B2AA,      size = size.small)
+plotshape(showArrows and crossDn, 'Cross down', shape.triangledown, location.abovebar, color.orange, size = size.small)
+plotshape(showGolden and gc, 'Golden cross', shape.labelup,   location.belowbar, color.yellow, text = 'GC', textcolor = color.black, size = size.tiny)
+plotshape(showGolden and dc, 'Death cross',  shape.labeldown, location.abovebar, color.gray,   text = 'DC', textcolor = color.white, size = size.tiny)
+
+// ─── Alerts ──────────────────────────────────────────────────────────────
+alertcondition(xUp,    'MA 1 crosses above MA 2', '{{ticker}}: fast MA crossed above slow MA')
+alertcondition(xDn,    'MA 1 crosses below MA 2', '{{ticker}}: fast MA crossed below slow MA')
+alertcondition(golden, 'Golden cross',            '{{ticker}}: golden cross (MA 4 above MA 6)')
+alertcondition(death,  'Death cross',             '{{ticker}}: death cross (MA 4 below MA 6)')
