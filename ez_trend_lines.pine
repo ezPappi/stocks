@@ -5,176 +5,121 @@
 //@version=6
 indicator('ezTrend Lines', overlay = false, max_bars_back = 4000)
 
-indi = input.string(defval = 'RSI', title = 'Indicator', options = ['RSI', 'CCI', 'OBV', 'Momentum', 'MACD'])
-Src = input(defval = close, title = 'Source')
-rsilen = input.int(defval = 12, title = 'RSI Length', minval = 1)
-ccilen = input.int(defval = 20, title = 'CCI Length', minval = 1)
-momlen = input.int(defval = 10, title = 'Momentum Length', minval = 1)
-prd = input.int(defval = 10, title = 'Pivot Point Period', minval = 5, maxval = 50)
-PPnum = input.int(defval = 3, title = 'Number of Pivot Point to check', minval = 2, maxval = 3)
+// ─── Inputs ──────────────────────────────────────────────────────────────
+indi   = input.string('RSI', 'Indicator', options = ['RSI', 'CCI', 'OBV', 'Momentum', 'MACD'])
+srcIn  = input.source(close, 'Source', tooltip = 'Not used by OBV')
+rsiLen = input.int(12, 'RSI Length', minval = 1)
+cciLen = input.int(20, 'CCI Length', minval = 1)
+momLen = input.int(10, 'Momentum Length', minval = 1)
 
-// MACD inputs
-fastLength = input(12, title = 'MACD Fast Length')
-slowLength = input(26, title = 'MACD Slow Length')
-signalLength = input(9, title = 'MACD Signal Length')
+fastLength   = input.int(12, 'Fast Length',   minval = 1, group = 'MACD')
+slowLength   = input.int(26, 'Slow Length',   minval = 1, group = 'MACD')
+signalLength = input.int(9,  'Signal Length', minval = 1, group = 'MACD')
+macdBg       = input.bool(false, 'Colour background by MACD vs Signal', group = 'MACD')
 
-Rsi = ta.rsi(Src, rsilen)
-Cci = ta.cci(Src, ccilen)
-Mom = ta.mom(Src, momlen)
-[macdLine, signalLine, histLine] = ta.macd(Src, fastLength, slowLength, signalLength)
+prd      = input.int(10, 'Pivot Point Period', minval = 5, maxval = 50, group = 'Trend lines')
+PPnum    = input.int(3, 'Number of Pivot Points to check', minval = 2, maxval = 3, group = 'Trend lines')
+extendR  = input.bool(false, 'Extend lines to the right', group = 'Trend lines')
+supColor = input.color(color.blue, 'Support line colour', group = 'Trend lines')
+resColor = input.color(color.red, 'Resistance line colour', group = 'Trend lines')
 
-src = indi == 'RSI' ? Rsi : indi == 'CCI' ? Cci : indi == 'Momentum' ? Mom : indi == 'MACD' ? macdLine : ta.obv
+showSma = input.bool(true, 'Show SMA on price chart', group = 'Price SMA')
+smaLen  = input.int(20, 'SMA Length', minval = 1, group = 'Price SMA')
 
-hline1 = indi == 'RSI' ? 70 : indi == 'CCI' ? 100 : indi == 'MACD' ? 4 : na
+// ─── Indicator ───────────────────────────────────────────────────────────
+rsi = ta.rsi(srcIn, rsiLen)
+cci = ta.cci(srcIn, cciLen)
+mom = ta.mom(srcIn, momLen)
+[macdLine, signalLine, histLine] = ta.macd(srcIn, fastLength, slowLength, signalLength)
 
-hline2 = indi == 'RSI' ? 0 : indi == 'CCI' ? 0 : indi == 'MACD' ? 0 : na
+float src = switch indi
+    'RSI'      => rsi
+    'CCI'      => cci
+    'Momentum' => mom
+    'MACD'     => macdLine
+    => ta.obv
 
-hline3 = indi == 'RSI' ? 30 : indi == 'CCI' ? -100 : indi == 'MACD' ? -4 : na
+isMacd = indi == 'MACD'
 
-h1 = hline(hline1, color = color.new(#ffffff, 50))
-h2 = hline(hline2, color = color.new(#ffffff, 50))
-h3 = hline(hline3, color = color.new(#ffffff, 50))
-// Custom background for MACD
-macdBackgroundColor = macdLine > signalLine ? color.new(color.gray, 99) : color.new(color.gray, 99)
-bgcolor(indi == 'MACD' ? macdBackgroundColor : na)
+// ─── Levels ──────────────────────────────────────────────────────────────
+// MACD is in price units, so fixed ±levels make no sense there; only a zero line.
+float upLevel  = indi == 'RSI' ? 70 : indi == 'CCI' ? 100  : na
+float midLevel = indi == 'RSI' ? 50 : indi != 'OBV' ? 0    : na
+float dnLevel  = indi == 'RSI' ? 30 : indi == 'CCI' ? -100 : na
 
-fill(h1, h3, color = color.new(#9915fa, 90))
-plot(src, linewidth = 1, color = color.new(color.blue, 0))
+hUp  = hline(upLevel,  'Upper',  color.new(color.gray, 50))
+hMid = hline(midLevel, 'Middle', color.new(color.gray, 70), hline.style_dotted)
+hDn  = hline(dnLevel,  'Lower',  color.new(color.gray, 50))
+fill(hUp, hDn, color.new(#9915fa, 90))
 
-// Plot MACD components if MACD is selected
-plot(indi == 'MACD' ? macdLine : na, color = color.new(color.blue, 0), linewidth = 2, title = 'MACD Line')
-plot(indi == 'MACD' ? signalLine : na, color = color.new(color.orange, 0), linewidth = 2, title = 'Signal Line')
-plot(indi == 'MACD' ? histLine : na, style = plot.style_histogram, color = color.new(color.gray, 0), title = 'Histogram')
+// ─── Plots ───────────────────────────────────────────────────────────────
+plot(not isMacd ? src : na, 'Indicator', color.blue)
+plot(isMacd ? histLine : na, 'Histogram', histLine >= 0 ? color.new(color.teal, 40) : color.new(color.red, 40), style = plot.style_columns)
+plot(isMacd ? macdLine : na, 'MACD Line', color.blue, 2)
+plot(isMacd ? signalLine : na, 'Signal Line', color.orange, 2)
+bgcolor(isMacd and macdBg ? (macdLine > signalLine ? color.new(color.teal, 92) : color.new(color.red, 92)) : na)
 
-// The rest of the code remains the same
-float ph = na
-float pl = na
-ph := ta.pivothigh(src, prd, prd)
-pl := ta.pivotlow(src, prd, prd)
+// SMA of price drawn on the main chart, not in the oscillator pane
+plot(showSma ? ta.sma(close, smaLen) : na, 'SMA', color.orange, 2, force_overlay = true)
 
-getloc(bar_i) =>
-    bar_index + prd - bar_i
+// ─── Pivots ──────────────────────────────────────────────────────────────
+ph   = ta.pivothigh(src, prd, prd)
+pl   = ta.pivotlow(src, prd, prd)
+isPH = not na(ph)
+isPL = not na(pl)
 
-t1pos = ta.valuewhen(bool(ph), bar_index, 0)
-t1val = nz(src[getloc(t1pos)])
-t2pos = ta.valuewhen(bool(ph), bar_index, 1)
-t2val = nz(src[getloc(t2pos)])
-t3pos = ta.valuewhen(bool(ph), bar_index, 2)
-t3val = nz(src[getloc(t3pos)])
+// Last three pivots, index 0 = most recent.
+// A pivot is confirmed prd bars after it happens, so "bar_index - prd" is the pivot's own bar.
+hiVal0 = ta.valuewhen(isPH, ph, 0)
+hiVal1 = ta.valuewhen(isPH, ph, 1)
+hiVal2 = ta.valuewhen(isPH, ph, 2)
+hiBar0 = ta.valuewhen(isPH, bar_index - prd, 0)
+hiBar1 = ta.valuewhen(isPH, bar_index - prd, 1)
+hiBar2 = ta.valuewhen(isPH, bar_index - prd, 2)
 
-b1pos = ta.valuewhen(bool(pl), bar_index, 0)
-b1val = nz(src[getloc(b1pos)])
-b2pos = ta.valuewhen(bool(pl), bar_index, 1)
-b2val = nz(src[getloc(b2pos)])
-b3pos = ta.valuewhen(bool(pl), bar_index, 2)
-b3val = nz(src[getloc(b3pos)])
+loVal0 = ta.valuewhen(isPL, pl, 0)
+loVal1 = ta.valuewhen(isPL, pl, 1)
+loVal2 = ta.valuewhen(isPL, pl, 2)
+loBar0 = ta.valuewhen(isPL, bar_index - prd, 0)
+loBar1 = ta.valuewhen(isPL, bar_index - prd, 1)
+loBar2 = ta.valuewhen(isPL, bar_index - prd, 2)
 
-getloval(l1, l2) =>
-    _ret1 = l1 == 1 ? b1val : l1 == 2 ? b2val : l1 == 3 ? b3val : 0
-    _ret2 = l2 == 1 ? b1val : l2 == 2 ? b2val : l2 == 3 ? b3val : 0
-    [_ret1, _ret2]
-
-getlopos(l1, l2) =>
-    _ret1 = l1 == 1 ? b1pos : l1 == 2 ? b2pos : l1 == 3 ? b3pos : 0
-    _ret2 = l2 == 1 ? b1pos : l2 == 2 ? b2pos : l2 == 3 ? b3pos : 0
-    [_ret1, _ret2]
-
-gethival(l1, l2) =>
-    _ret1 = l1 == 1 ? t1val : l1 == 2 ? t2val : l1 == 3 ? t3val : 0
-    _ret2 = l2 == 1 ? t1val : l2 == 2 ? t2val : l2 == 3 ? t3val : 0
-    [_ret1, _ret2]
-
-gethipos(l1, l2) =>
-    _ret1 = l1 == 1 ? t1pos : l1 == 2 ? t2pos : l1 == 3 ? t3pos : 0
-    _ret2 = l2 == 1 ? t1pos : l2 == 2 ? t2pos : l2 == 3 ? t3pos : 0
-    [_ret1, _ret2]
-
-// Line definitions
-var line l1 = na
-var line l2 = na
-var line l3 = na
-var line t1 = na
-var line t2 = na
-var line t3 = na
-
-// Delete old lines
-line.delete(l1)
-line.delete(l2)
-line.delete(l3)
-line.delete(t1)
-line.delete(t2)
-line.delete(t3)
-
-countlinelo = 0
-countlinehi = 0
-for p1 = 1 to PPnum - 1 by 1
-    uv1 = 0.0
-    uv2 = 0.0
-    up1 = 0
-    up2 = 0
-    for p2 = PPnum to p1 + 1 by 1
-        [val1, val2] = getloval(p1, p2)
-        [pos1, pos2] = getlopos(p1, p2)
-        if val1 > val2
-            diff = (val1 - val2) / (pos1 - pos2)
-            hline = val2 + diff
-            lloc = bar_index
-            lval = src
-            valid = true
-            for x = pos2 + 1 - prd to bar_index by 1
-                if nz(src[getloc(x + prd)]) < hline
-                    valid := false
-                    valid
-                lloc := x
-                lval := hline
-                hline := hline + diff
-                hline
-
-            if valid
-                uv1 := hline
-                uv2 := val2
-                up1 := lloc
-                up2 := pos2
-                break
-    dv1 = 0.0
-    dv2 = 0.0
-    dp1 = 0
-    dp2 = 0
-    for p2 = PPnum to p1 + 1 by 1
-        [val1, val2] = gethival(p1, p2)
-        [pos1, pos2] = gethipos(p1, p2)
-        if val1 < val2
-            diff = (val2 - val1) / (pos1 - pos2)
-            hline = val2 - diff
-            lloc = bar_index
-            lval = src
-            valid = true
-            for x = pos2 + 1 - prd to bar_index by 1
-                if nz(src[getloc(x + prd)]) > hline
+// ─── Trend line logic ────────────────────────────────────────────────────
+// True if src never breaks the line from the older pivot (b2, v2) through the newer pivot (b1, v1)
+// up to the current bar. Support = rising lows, src must stay above. Resistance = falling highs, src must stay below.
+isValidLine(float v1, int b1, float v2, int b2, bool isSupport) =>
+    float slope = (v1 - v2) / (b1 - b2)
+    bool  valid = isSupport ? slope > 0 : slope < 0
+    if valid
+        for x = b2 + 1 to bar_index
+            if x != b1  // skip the newer pivot itself, avoids false breaks from float rounding
+                float lineVal = v2 + slope * (x - b2)
+                float srcVal  = src[bar_index - x]
+                if isSupport ? srcVal < lineVal : srcVal > lineVal
                     valid := false
                     break
-                lloc := x
-                lval := hline
-                hline := hline - diff
-                hline
+    valid
 
-            if valid
-                dv1 := hline
-                dv2 := val2
-                dp1 := lloc
-                dp2 := pos2
+// For each newer pivot, draw the longest valid line (oldest partner pivot first).
+drawLines(float[] vals, int[] bars, bool isSupport, line[] store, color col) =>
+    for i = 0 to PPnum - 2
+        for j = PPnum - 1 to i + 1
+            float v1 = vals.get(i)
+            int   b1 = bars.get(i)
+            float v2 = vals.get(j)
+            int   b2 = bars.get(j)
+            if not na(b1) and not na(b2) and isValidLine(v1, b1, v2, b2, isSupport)
+                float endVal = v2 + (v1 - v2) / (b1 - b2) * (bar_index - b2)
+                store.push(line.new(b2, v2, bar_index, endVal, color = col, extend = extendR ? extend.right : extend.none))
                 break
+    store.size()
 
-    if up1 != 0 and up2 != 0
-        countlinelo := countlinelo + 1
-        l1 := countlinelo == 1 ? line.new(up2 - prd, uv2, up1, uv1, color = color.new(color.blue, 0)) : l1
-        l2 := countlinelo == 2 ? line.new(up2 - prd, uv2, up1, uv1, color = color.new(color.blue, 0)) : l2
-        l3 := countlinelo == 3 ? line.new(up2 - prd, uv2, up1, uv1, color = color.new(color.blue, 0)) : l3
-        l3
+// Lines are redrawn from scratch each time, so only the last bar matters.
+var line[] trendLines = array.new<line>()
 
-    if dp1 != 0 and dp2 != 0
-        countlinehi := countlinehi + 1
-        t1 := countlinehi == 1 ? line.new(dp2 - prd, dv2, dp1, dv1, color = color.new(color.red, 0)) : t1
-        t2 := countlinehi == 2 ? line.new(dp2 - prd, dv2, dp1, dv1, color = color.new(color.red, 0)) : t2
-        t3 := countlinehi == 3 ? line.new(dp2 - prd, dv2, dp1, dv1, color = color.new(color.red, 0)) : t3
-        t3
+if barstate.islast
+    for l in trendLines
+        l.delete()
+    trendLines.clear()
+    drawLines(array.from(loVal0, loVal1, loVal2), array.from(loBar0, loBar1, loBar2), true,  trendLines, supColor)
+    drawLines(array.from(hiVal0, hiVal1, hiVal2), array.from(hiBar0, hiBar1, hiBar2), false, trendLines, resColor)
