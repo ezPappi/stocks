@@ -1,37 +1,87 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
-// Show when a stock is in positive trend according to Mark Minervinis template.
+// Show when a stock is in a positive trend according to Mark Minervini's Trend Template.
 // By ezPappi
-// @version=1
-study(title="Minervinis Template", shorttitle="Minervini", overlay=true, max_bars_back = 4000)
+//@version=6
+indicator('Minervini Trend Template', shorttitle = 'Minervini', overlay = true)
 
-// Define conditions for Minervini’s rules
-sma50=sma(close,50)
-sma150=sma(close,150)
-sma200=sma(close,200)
-trend30days=sma(close[22],200) < sma(close[11],200) and  sma(close[11],200) < sma(close,200)
-lowest30=lowest(low, 250)*1.3
-highest75=highest(high, 250)*0.75
+// ─── Inputs ──────────────────────────────────────────────────────────────
+calcTf      = input.timeframe('D', 'Calculation timeframe', tooltip = 'The template is defined on daily bars. Keep "D" so 50/150/200 means days on any chart timeframe. Empty = chart timeframe.')
+trendLen    = input.int(22, '200 SMA rising for (bars)', minval = 2, tooltip = '22 ≈ 1 month (the minimum). Minervini prefers 4–5 months, ≈ 85–105.')
+yearLen     = input.int(252, '52-week lookback (bars)', minval = 1)
+aboveLowPct = input.float(30, 'Min % above 52-week low', minval = 0)
+nearHighPct = input.float(25, 'Max % below 52-week high', minval = 0, maxval = 100)
 
-step1 = close > sma150 and close > sma200
-step2 = sma150 > sma200
-step3 = trend30days
-step4 = sma50 > sma150 and sma50 > sma200
-step5 = close > sma50
-step6 = close > lowest30
-step7 = close > highest75
+useRs = input.bool(false, 'Require relative strength vs benchmark', group = 'Relative strength (criterion 8)', tooltip = 'Approximation of IBD RS: weighted 3/6/9/12-month performance must beat the benchmark.')
+bench = input.symbol('SP:SPX', 'Benchmark', group = 'Relative strength (criterion 8)')
 
-up = step1 and step2 and step3 and step4 and step5 and step6 and step7
-COL = up ? #00FF00 : #FF0000
+showMAs    = input.bool(true,  'Show moving averages',              group = 'Display')
+showLevels = input.bool(true,  'Show 52-week thresholds',           group = 'Display')
+showBg     = input.bool(true,  'Background when passing',           group = 'Display')
+showFailBg = input.bool(false, 'Background when failing',           group = 'Display')
+showBand   = input.bool(false, 'Candle band',                       group = 'Display')
+showTable  = input.bool(true,  'Checklist table',                   group = 'Display')
 
-bgcolor(color=COL, transp=95)
-plot(sma50, color=blue, style=line, title="SMA50", linewidth=1)
-plot(sma150, color=orange,  style=line, title="SMA150", linewidth=1)
-plot(sma200, color=red, style=line, title="SMA200", linewidth=1)
-plot(highest75, color=green, style=line, title="Highest 75", linewidth=1)
-plot(lowest30,color=red, style=line, title="Lowest 30", linewidth=1)
-plot(close, color=COL, title="Candle Band", linewidth=15,transp=80)
-plot(sma50, color=blue, style=line, title="SMA50", linewidth=1)
-plot(sma150, color=orange, style=line, title="SMA150", linewidth=1)
-plot(sma200, color=red, style=line, title="SMA200", linewidth=1)
-plot(highest75, color=green, style=line, title="Highest 75", linewidth=1)
-plot(lowest30,color=red, style=line, title="Lowest 30", linewidth=1)
+// ─── Calculations (on the calculation timeframe) ─────────────────────────
+// IBD-style performance score: last quarter counts double.
+perfScore() =>
+    2 * ta.roc(close, 63) + ta.roc(close, 126) + ta.roc(close, 189) + ta.roc(close, 252)
+
+template() =>
+    s50  = ta.sma(close, 50)
+    s150 = ta.sma(close, 150)
+    s200 = ta.sma(close, 200)
+    half = math.round(trendLen / 2)
+    [close, s50, s150, s200, s200[half], s200[trendLen], ta.lowest(low, yearLen), ta.highest(high, yearLen), perfScore()]
+
+[c, s50, s150, s200, s200Mid, s200Old, lo52, hi52, perf] = request.security(syminfo.tickerid, calcTf, template())
+benchPerf = request.security(bench, calcTf, perfScore())
+
+lowThresh  = lo52 * (1 + aboveLowPct / 100)
+highThresh = hi52 * (1 - nearHighPct / 100)
+
+// ─── Minervini's criteria ────────────────────────────────────────────────
+c1 = c > s150 and c > s200                        // price above 150 and 200 SMA
+c2 = s150 > s200                                  // 150 SMA above 200 SMA
+c3 = s200Old < s200Mid and s200Mid < s200         // 200 SMA trending up
+c4 = s50 > s150 and s50 > s200                    // 50 SMA above 150 and 200 SMA
+c5 = c > s50                                      // price above 50 SMA
+c6 = c > lowThresh                                // ≥ 30 % above 52-week low
+c7 = c > highThresh                               // within 25 % of 52-week high
+c8 = not useRs or perf > benchPerf                // relative strength (optional)
+
+up = c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8
+
+// ─── Plots ───────────────────────────────────────────────────────────────
+plot(showMAs ? s50  : na, 'SMA 50',  color.blue)
+plot(showMAs ? s150 : na, 'SMA 150', color.orange)
+plot(showMAs ? s200 : na, 'SMA 200', color.red)
+plot(showLevels ? highThresh : na, 'Near-high threshold', color.new(color.green, 30), style = plot.style_stepline)
+plot(showLevels ? lowThresh  : na, 'Above-low threshold', color.new(color.gray, 30),  style = plot.style_stepline)
+plot(showBand ? close : na, 'Candle band', up ? color.new(color.lime, 80) : color.new(color.red, 80), 15)
+
+bgcolor(showBg and up ? color.new(color.green, 90) : showFailBg and not up ? color.new(color.red, 92) : na)
+
+// ─── Alerts ──────────────────────────────────────────────────────────────
+alertcondition(up and not up[1], 'Template passed', '{{ticker}} now passes the Minervini Trend Template')
+alertcondition(not up and up[1], 'Template failed', '{{ticker}} no longer passes the Minervini Trend Template')
+
+// ─── Checklist table ─────────────────────────────────────────────────────
+var table tbl = table.new(position.top_right, 2, 9, bgcolor = color.new(color.black, 20), border_width = 1)
+
+row(int r, string txt, bool ok, bool active = true) =>
+    tbl.cell(0, r, txt, text_color = color.white, text_size = size.small, text_halign = text.align_left)
+    tbl.cell(1, r, active ? (ok ? '✓' : '✗') : '–', text_color = not active ? color.gray : ok ? color.lime : color.red, text_size = size.small)
+
+if showTable and barstate.islast
+    row(0, '1. Price > SMA150 & SMA200', c1)
+    row(1, '2. SMA150 > SMA200', c2)
+    row(2, '3. SMA200 rising ' + str.tostring(trendLen) + ' bars', c3)
+    row(3, '4. SMA50 > SMA150 & SMA200', c4)
+    row(4, '5. Price > SMA50', c5)
+    row(5, '6. ≥ ' + str.tostring(aboveLowPct) + '% above 52w low', c6)
+    row(6, '7. Within ' + str.tostring(nearHighPct) + '% of 52w high', c7)
+    row(7, '8. RS vs ' + bench, c8, useRs)
+    int passed = (c1 ? 1 : 0) + (c2 ? 1 : 0) + (c3 ? 1 : 0) + (c4 ? 1 : 0) + (c5 ? 1 : 0) + (c6 ? 1 : 0) + (c7 ? 1 : 0) + (useRs and c8 ? 1 : 0)
+    int total  = useRs ? 8 : 7
+    tbl.cell(0, 8, up ? 'PASS' : 'FAIL', text_color = up ? color.lime : color.red, text_size = size.small, text_halign = text.align_left)
+    tbl.cell(1, 8, str.tostring(passed) + '/' + str.tostring(total), text_color = color.white, text_size = size.small)
